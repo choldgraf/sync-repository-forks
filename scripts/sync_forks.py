@@ -24,6 +24,8 @@ def main():
     repos = [repo for page in pages for repo in page]
 
     for repo in repos:
+        if repo["owner"]["login"] != owner:
+            continue
         if not repo["fork"]:
             continue
         pushed_at = dt.datetime.fromisoformat(repo["pushed_at"].replace("Z", "+00:00"))
@@ -32,10 +34,20 @@ def main():
 
         full_name = repo["full_name"]
         repo_data = gh_api(f"/repos/{full_name}")
+        if repo_data["owner"]["login"] != owner:
+            print(f"Skipping {full_name}: not owned by {owner}")
+            continue
+        if not repo_data["fork"]:
+            print(f"Skipping {full_name}: not a fork")
+            continue
+
         parent = repo_data["parent"]
         fork_branch = repo_data["default_branch"]
         parent_owner = parent["owner"]["login"]
         parent_branch = parent["default_branch"]
+        if fork_branch != repo["default_branch"]:
+            print(f"Skipping {full_name}: default branch changed during run")
+            continue
 
         compare = gh_api(
             f"/repos/{full_name}/compare/{fork_branch}...{parent_owner}:{parent_branch}"
